@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { redirect, notFound } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { updateRole, deleteRole } from '../actions'
+import { ProfileSummarySection } from './ProfileSummarySection'
+import type { ProfileSummaryJson } from '@/lib/types/role-summary'
 
 export default async function RolePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -11,11 +13,18 @@ export default async function RolePage({ params }: { params: Promise<{ id: strin
 
   const { data: role, error } = await supabase
     .from('roles')
-    .select('id, name, system_prompt')
+    .select('id, name, system_prompt, profile_summary_json')
     .eq('id', id)
     .single()
 
   if (error || !role) notFound()
+
+  const savedSummary =
+    role.profile_summary_json != null &&
+    typeof role.profile_summary_json === 'object' &&
+    'profile_summary' in role.profile_summary_json
+      ? (role.profile_summary_json as ProfileSummaryJson)
+      : null
 
   return (
     <main className="p-6 max-w-2xl mx-auto space-y-6">
@@ -26,6 +35,8 @@ export default async function RolePage({ params }: { params: Promise<{ id: strin
       </div>
 
       <h1 className="text-xl font-semibold">Edit role</h1>
+
+      <ProfileSummarySection roleId={id} savedSummary={savedSummary} />
 
       <form action={updateRole.bind(null, id)} className="space-y-3 p-4 bg-gray-50 rounded-lg border">
         <div>

@@ -52,3 +52,34 @@ export async function deleteRole(formData: FormData) {
   revalidatePath('/roles')
   redirect('/roles')
 }
+
+export async function saveConfirmedSummary(formData: FormData) {
+  const supabase = await createSupabaseServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+
+  const roleId = formData.get('id') as string | null
+  const payload = formData.get('payload') as string | null
+  if (!roleId || !payload) redirect(roleId ? `/roles/${roleId}` : '/roles')
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(payload) as unknown
+  } catch {
+    return { error: 'Invalid JSON' }
+  }
+  if (typeof parsed !== 'object' || parsed === null || !('profile_summary' in parsed)) {
+    return { error: 'Invalid summary shape' }
+  }
+
+  const { error } = await supabase
+    .from('roles')
+    .update({ profile_summary_json: parsed })
+    .eq('id', roleId)
+    .eq('user_id', user.id)
+
+  if (error) return { error: error.message }
+  revalidatePath('/roles')
+  revalidatePath(`/roles/${roleId}`)
+  redirect(`/roles/${roleId}`)
+}
